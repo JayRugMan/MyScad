@@ -13,6 +13,9 @@
    The lid matches the base outline and corner radius. The lip sits
    inside the walls. One snap on the SD wall and one on the USB wall
    hold it on. A finger scoop in the GPIO wall is how it comes off.
+   The vents are flame slits, pointed at both ends. Each group shares
+   one wave, so the slits stay parallel. The SD and GPIO flames are
+   longer. The GPIO row splits around the finger scoop.
 
    Board outline, holes, and ports are the Raspberry Pi mechanical
    drawing dated 20 May 2019. That drawing does not give the PCB
@@ -222,16 +225,113 @@ module port_openings() {
             wall + 2, 15.52 + 2 * port_gap, 13.5 + port_gap + 0.8);
 }
 
+// Flame slit. t = 0 is the lower point, t = 1 is the upper point.
+// The belly sits low, like a flame, and both ends close to a point.
+function flame_half(t, width) =
+    let (
+        a = 0.75,
+        b = 1.45,
+        tmax = a / (a + b),
+        peak = pow(tmax, a) * pow(1 - tmax, b),
+        u = min(max(t, 0), 1)
+    )
+    (u <= 0 || u >= 1) ? 0 :
+        width / 2 * pow(u, a) * pow(1 - u, b) / peak;
+
+function flame_pt(t, length, width, amp, side) =
+    let (
+        along = (t - 0.5) * length,
+        wave = amp * sin(360 * t),
+        half = flame_half(t, width)
+    )
+    [along, wave + side * half];
+
+module flame_2d(length, width, amp) {
+    steps = 36;
+    polygon(concat(
+        [for (i = [0 : steps]) flame_pt(i / steps, length, width, amp, 1)],
+        [for (i = [steps - 1 : -1 : 1]) flame_pt(i / steps, length, width, amp, -1)]
+    ));
+}
+
+// Prism centered on the origin. Length on X, wave on Y, through on Z.
+module flame_prism(length, width, amp, depth) {
+    linear_extrude(depth, center = true, convexity = 8)
+        flame_2d(length, width, amp);
+}
+
 module intake_slots() {
     // Upper band on the power wall and the USB wall.
+    // One shared wave, so neighbouring flames stay a constant gap apart.
     n = 8;
     pitch = 4.0;
     span = (n - 1) * pitch;
+    slit_l = 8;
+    slit_w = 2.4;
+    amp = 0.5;
+    depth = wall + 2;
     for (i = [0 : n - 1]) {
-        translate([pi_ox + (pcb_x - span) / 2 + i * pitch - 1.2, -1, pcb_top + 14])
-            cube([2.4, wall + 2, 8]);
-        translate([case_x - wall - 1, pi_oy + (pcb_y - span) / 2 + i * pitch - 1.2, pcb_top + 20])
-            cube([wall + 2, 2.4, 8]);
+        translate([
+            pi_ox + (pcb_x - span) / 2 + i * pitch,
+            wall / 2,
+            pcb_top + 14 + slit_l / 2
+        ])
+            multmatrix([
+                [0, 1, 0, 0],
+                [0, 0, 1, 0],
+                [1, 0, 0, 0],
+                [0, 0, 0, 1]
+            ])
+                flame_prism(slit_l, slit_w, amp, depth);
+        translate([
+            case_x - wall / 2,
+            pi_oy + (pcb_y - span) / 2 + i * pitch,
+            pcb_top + 20 + slit_l / 2
+        ])
+            multmatrix([
+                [0, 0, 1, 0],
+                [0, 1, 0, 0],
+                [1, 0, 0, 0],
+                [0, 0, 0, 1]
+            ])
+                flame_prism(slit_l, slit_w, amp, depth);
+    }
+}
+
+module side_slots() {
+    // No ports on these walls, so the flames use the height between the
+    // floor band and the lip. The GPIO groups leave the finger scoop.
+    pitch = 4.0;
+    slit_l = 29;
+    slit_w = 2.4;
+    amp = 1.0;
+    depth = wall + 2;
+    z = 8 + slit_l / 2;
+
+    sd_n = 12;
+    sd_span = (sd_n - 1) * pitch;
+    for (i = [0 : sd_n - 1])
+        translate([wall / 2, (case_y - sd_span) / 2 + i * pitch, z])
+            multmatrix([
+                [0, 0, 1, 0],
+                [0, 1, 0, 0],
+                [1, 0, 0, 0],
+                [0, 0, 0, 1]
+            ])
+                flame_prism(slit_l, slit_w, amp, depth);
+
+    gpio_n = 7;
+    for (i = [0 : gpio_n - 1]) {
+        x = 10 + i * pitch;
+        for (px = [x, case_x - x])
+            translate([px, case_y - wall / 2, z])
+                multmatrix([
+                    [0, 1, 0, 0],
+                    [0, 0, 1, 0],
+                    [1, 0, 0, 0],
+                    [0, 0, 0, 1]
+                ])
+                    flame_prism(slit_l, slit_w, amp, depth);
     }
 }
 
@@ -277,6 +377,7 @@ module base() {
         screw_holes();
         port_openings();
         intake_slots();
+        side_slots();
         sd_lip_pocket();
         finger_scoop();
         snap_pair(wall_z - lip_h);
@@ -284,16 +385,20 @@ module base() {
 }
 
 module fan_slots() {
+    // Same flame as the wall vents, lying along X. One shared wave.
     n = 6;
     pitch = 4.0;
     span = (n - 1) * pitch;
+    slit_l = 26;
+    slit_w = 2.4;
+    amp = 1.0;
     for (i = [0 : n - 1])
         translate([
-            pi_ox + fan_cx - 13,
-            pi_oy + fan_cy - span / 2 + i * pitch - 1.2,
-            -0.2
+            pi_ox + fan_cx,
+            pi_oy + fan_cy - span / 2 + i * pitch,
+            lid_z / 2
         ])
-            cube([26, 2.4, lid_z + 0.4]);
+            flame_prism(slit_l, slit_w, amp, lid_z + 0.4);
 }
 
 module lid_print() {
