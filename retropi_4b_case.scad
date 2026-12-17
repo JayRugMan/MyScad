@@ -17,12 +17,20 @@
    one wave, so the slits stay parallel. The SD and GPIO flames are
    longer. The GPIO row splits around the finger scoop.
 
+   The USB and ethernet side goes into the case first. The power, HDMI,
+   and audio shells swing in on that edge, so their grooves arch toward
+   the USB side and stay open at the top of the wall. The microSD card
+   goes in afterwards. Its slot is open through the bottom of the case.
+
    Board outline, holes, and ports are the Raspberry Pi mechanical
    drawing dated 20 May 2019. That drawing does not give the PCB
    thickness. This file uses 1.6 mm.
 
    The fan board uses three mounting holes. The hole by the audio
-   jack does not hold it. The board sits 19 mm above the Pi PCB.
+   jack does not hold it. Risers, Pi, hat, and fan together are just
+   over 24 mm. With the lid on, the cavity from the floor to the
+   underside of the lid is 26 mm, unless the printed lip needs more
+   room to clear the USB jacks. The lid itself is the one already printed.
    The Pi sits on 4.75 mm spacers that are already on hand.
    The spacer diameter is not measured, so the floor under them is flat.
 */
@@ -60,11 +68,14 @@ wall      = 8 * line_w;     // 3.2
 case_r    = 3.2;            // outer corner. The inner corner is half of this.
 board_gap = 2 * line_w;     // around the PCB. Not a measured fit.
 riser_h   = 4.75;   // spacers already on hand
-hat_gap   = 19;     // Pi PCB top to the underside of the fan board
 hat_pcb_z = 1.6;
 fan_size  = 30;     // frame, from the top photo against the hole spacing
-fan_z     = 10;     // low fan on the board in the side photo. Change this if the frame is 7 or 20.
-above_fan = 2.4;    // air between the fan and the lid
+// Floor surface to the top of the fan. Just over 24 mm.
+stack_h    = 24.2;
+// Cavity from the floor surface up to the lid.
+interior_h = 26;
+// Preview block only. The measurement is stack_h, not this split.
+fan_z = 6;
 
 // Centre of the fan on the Pi, from fanHat_pi4B_TOP.jpg.
 // The photo is not square-on. Treat this as about 2 mm.
@@ -72,6 +83,8 @@ fan_cx = 22.7;
 fan_cy = 27.0;
 
 lid_z   = 2.4;
+// Matches the printed lid. The lip, snaps, and outline stay at these
+// sizes so that lid fits this base.
 lip_h   = 4.0;
 lip_t   = 1.6;
 lip_gap = 0.4;      // slide fit of the lip inside the wall. Not a measured fit.
@@ -85,19 +98,33 @@ snap_r    = snap_h / tan(snap_rise);
 
 // USB and Ethernet openings. No PLA Matte port fit has been printed yet.
 port_gap  = 1.2;
-// Extra around the audio shell. One printed line.
-power_snug = line_w;
 // Power and HDMI holes are the cable boot plus this much.
 boot_clear = 0.1;
+// Male audio boot. The opening is at least this wide and this tall.
+audio_boot = 9.5;
+// Plastic between an opening and the flame tips above it.
+vent_gap = 2.4;
+// Extra on each side of a power-wall groove. Not a measured fit.
+groove_clear = 1.0;
+// Swing about the USB edge, in degrees. Past this the HDMI grooves
+// would meet, so the shifted groove runs straight up to the rim.
+groove_swing = 30;
 m25_hole  = 2.8;    // screw holes through the bottom
 
 /* derived ---------------------------------------------------------- */
 
 pcb_bottom = floor_z + riser_h;
 pcb_top    = pcb_bottom + pcb_z;
+// Floor surface to the underside of the lid. The plate sits above that.
+wall_for_cavity = ceil((floor_z + interior_h) / layer_h) * layer_h;
+// The printed lip hangs lip_h below the wall top. The stacked USB
+// shells are 16 mm above the PCB. One line of air over them.
+usb_jack_z = 16;
+wall_for_lip = ceil((pcb_top + usb_jack_z + line_w + lip_h) / layer_h) * layer_h;
+wall_z = max(wall_for_cavity, wall_for_lip);
+fan_top    = floor_z + stack_h;
+hat_gap    = fan_top - pcb_top - hat_pcb_z - fan_z;
 hat_bottom = pcb_top + hat_gap;
-fan_top    = hat_bottom + hat_pcb_z + fan_z;
-wall_z     = ceil((fan_top + above_fan) / layer_h) * layer_h;
 
 pi_ox = wall + board_gap;
 pi_oy = wall + board_gap;
@@ -171,7 +198,7 @@ module reference_parts() {
     translate([pi_ox, pi_oy, pcb_bottom]) {
         pi_board();
         fan_hat();
-        // 19 mm posts under the fan board. Hardware, not printed.
+        // Posts under the fan board. Hardware, not printed.
         color("gray")
             for (h = fan_holes)
                 translate([h[0], h[1], pcb_z])
@@ -195,13 +222,6 @@ module opening(x, y, z, sx, sy, sz) {
     translate([x, y, z]) cube([sx, sy, sz]);
 }
 
-// Power-edge opening. x0 and x1 are on the Pi. z_h is the shell height.
-module power_port(x0, x1, z_h) {
-    opening(pi_ox + x0 - power_snug, -1, pcb_top - layer_h,
-            (x1 - x0) + 2 * power_snug, wall + 2,
-            z_h + power_snug + layer_h);
-}
-
 // Boot opening, centered on the shell. Width and height are the finished hole.
 module power_boot(x_mid, shell_h, hole_w, hole_h) {
     opening(pi_ox + x_mid - hole_w / 2, -1,
@@ -214,7 +234,8 @@ module port_openings() {
     power_boot((6.88 + 15.53) / 2, 3.2, 11 + boot_clear, 6.4 + boot_clear);
     power_boot((22.40 + 29.60) / 2, 3.0, 11.7 + boot_clear, 7.5 + boot_clear);
     power_boot((35.90 + 43.10) / 2, 3.0, 11.7 + boot_clear, 7.5 + boot_clear);
-    power_port(51.00, 57.00, 6.0);   // audio barrel
+    // Audio barrel is 6 mm. The male boot needs a 9.5 mm opening.
+    power_boot((51.00 + 57.00) / 2, 6.0, audio_boot, audio_boot);
 
     // Two stacked USB pairs and the ethernet jack.
     opening(case_x - wall - 1, pi_oy + 1.65 - port_gap, pcb_top - 0.8,
@@ -223,6 +244,51 @@ module port_openings() {
             wall + 2, 13.82 + 2 * port_gap, 16.0 + port_gap + 0.8);
     opening(case_x - wall - 1, pi_oy + 37.99 - port_gap, pcb_top - 0.8,
             wall + 2, 15.52 + 2 * port_gap, 13.5 + port_gap + 0.8);
+}
+
+// Board x and height above the PCB after a swing about the USB edge.
+// deg is degrees. Positive lifts the SD side and shifts the shell toward USB.
+function swing_x(x, z, deg) =
+    pcb_x - (pcb_x - x) * cos(deg) + z * sin(deg);
+
+function swing_z(x, z, deg) =
+    (pcb_x - x) * sin(deg) + z * cos(deg);
+
+// One station of a groove. open_top carries that station up through the rim.
+module groove_box(x0, x1, z_h, deg, y0, sy, open_top) {
+    xs = [for (x = [x0, x1], z = [0, z_h]) swing_x(x, z, deg)];
+    zs = [for (x = [x0, x1], z = [0, z_h]) swing_z(x, z, deg)];
+    xmin = min(xs) - groove_clear;
+    xmax = max(xs) + groove_clear;
+    z_lo = pcb_top + min(zs) - (deg < 1 ? 1 : 0);
+    z_hi = pcb_top + (open_top ? max(max(zs), wall_z - pcb_top) + 0.4 : max(zs));
+    translate([pi_ox + xmin, y0, z_lo])
+        cube([xmax - xmin, sy, z_hi - z_lo]);
+}
+
+// Inner groove for one shell. Short hulls follow the arc. A single
+// hull from the seat to the rim would cut inside the bow. The outside
+// face stays closed.
+module power_groove(x0, x1, z_h, depth) {
+    step = 3;
+    y0 = wall - depth;
+    sy = depth + 0.2;
+    for (deg = [0 : step : groove_swing - step])
+        hull() {
+            groove_box(x0, x1, z_h, deg, y0, sy, false);
+            groove_box(x0, x1, z_h, deg + step, y0, sy, false);
+        }
+    groove_box(x0, x1, z_h, groove_swing, y0, sy, true);
+}
+
+module power_grooves() {
+    // Shells past the board: USB-C 1.25, HDMI 1.43, audio barrel 2.50.
+    // The inner wall is 0.8 mm outside the board. Depth clears that
+    // and leaves an outer skin. Not a measured fit.
+    power_groove(6.88, 15.53, 3.2, 1.2);  // USB-C
+    power_groove(22.40, 29.60, 3.0, 1.2);  // micro HDMI 0
+    power_groove(35.90, 43.10, 3.0, 1.2);  // micro HDMI 1
+    power_groove(51.00, 57.00, 6.0, 2.4);  // audio barrel
 }
 
 // Flame slit. t = 0 is the lower point, t = 1 is the upper point.
@@ -261,20 +327,26 @@ module flame_prism(length, width, amp, depth) {
 }
 
 module intake_slots() {
-    // Upper band on the power wall and the USB wall.
-    // One shared wave, so neighbouring flames stay a constant gap apart.
+    // Band on the power wall, between the audio boot and the lip.
+    // The USB and ethernet openings reach the lip, so that wall has
+    // no band left. One shared wave keeps the flames parallel.
     n = 8;
     pitch = 4.0;
     span = (n - 1) * pitch;
-    slit_l = 8;
     slit_w = 2.4;
     amp = 0.5;
     depth = wall + 2;
-    for (i = [0 : n - 1]) {
+    // Clear the audio boot, and stop short of the lip.
+    audio_top = pcb_top + 3 + audio_boot / 2;
+    slit_bot = ceil((audio_top + vent_gap) / layer_h) * layer_h;
+    slit_top = wall_z - lip_h - 1.2;
+    slit_l = slit_top - slit_bot;
+    z = (slit_bot + slit_top) / 2;
+    for (i = [0 : n - 1])
         translate([
             pi_ox + (pcb_x - span) / 2 + i * pitch,
             wall / 2,
-            pcb_top + 14 + slit_l / 2
+            z
         ])
             multmatrix([
                 [0, 1, 0, 0],
@@ -283,56 +355,60 @@ module intake_slots() {
                 [0, 0, 0, 1]
             ])
                 flame_prism(slit_l, slit_w, amp, depth);
-        translate([
-            case_x - wall / 2,
-            pi_oy + (pcb_y - span) / 2 + i * pitch,
-            pcb_top + 20 + slit_l / 2
-        ])
-            multmatrix([
-                [0, 0, 1, 0],
-                [0, 1, 0, 0],
-                [1, 0, 0, 0],
-                [0, 0, 0, 1]
-            ])
-                flame_prism(slit_l, slit_w, amp, depth);
-    }
 }
 
 module side_slots() {
-    // No ports on these walls, so the flames use the height between the
-    // floor band and the lip. The GPIO groups leave the finger scoop.
+    // The SD flames start above the card slot. The GPIO flames use the
+    // taller run, and their groups leave the finger scoop.
     pitch = 4.0;
-    slit_l = 29;
+    slit_top = wall_z - lip_h - 1.2;
     slit_w = 2.4;
     amp = 1.0;
     depth = wall + 2;
-    z = 8 + slit_l / 2;
+    sd_bot = ceil((pcb_bottom + 0.3 + vent_gap) / layer_h) * layer_h;
+    sd_l = slit_top - sd_bot;
+    sd_z = (sd_bot + slit_top) / 2;
+    gpio_bot = 8;
+    gpio_l = slit_top - gpio_bot;
+    gpio_z = (gpio_bot + slit_top) / 2;
 
     sd_n = 12;
     sd_span = (sd_n - 1) * pitch;
     for (i = [0 : sd_n - 1])
-        translate([wall / 2, (case_y - sd_span) / 2 + i * pitch, z])
+        translate([wall / 2, (case_y - sd_span) / 2 + i * pitch, sd_z])
             multmatrix([
                 [0, 0, 1, 0],
                 [0, 1, 0, 0],
                 [1, 0, 0, 0],
                 [0, 0, 0, 1]
             ])
-                flame_prism(slit_l, slit_w, amp, depth);
+                flame_prism(sd_l, slit_w, amp, depth);
 
     gpio_n = 7;
     for (i = [0 : gpio_n - 1]) {
         x = 10 + i * pitch;
         for (px = [x, case_x - x])
-            translate([px, case_y - wall / 2, z])
+            translate([px, case_y - wall / 2, gpio_z])
                 multmatrix([
                     [0, 1, 0, 0],
                     [0, 0, 1, 0],
                     [1, 0, 0, 0],
                     [0, 0, 0, 1]
                 ])
-                    flame_prism(slit_l, slit_w, amp, depth);
+                    flame_prism(gpio_l, slit_w, amp, depth);
     }
+}
+
+module sd_card_slot() {
+    // The card goes in after the board. The top stays at the reader
+    // mouth. The cut runs through the bottom of the wall and 4 mm
+    // into the floor, so the card can come up into the reader.
+    y0 = 22.11;
+    sy = 11.99;
+    slot_top = pcb_bottom + 0.3;
+    into_floor = 4;
+    translate([-0.2, pi_oy + y0 - line_w, -0.2])
+        cube([wall + into_floor + 0.2, sy + 2 * line_w, slot_top + 0.2]);
 }
 
 module sd_lip_pocket() {
@@ -376,9 +452,11 @@ module base() {
             rounded_box(case_x - 2 * wall, case_y - 2 * wall, wall_z, case_r / 2);
         screw_holes();
         port_openings();
+        power_grooves();
         intake_slots();
         side_slots();
         sd_lip_pocket();
+        sd_card_slot();
         finger_scoop();
         snap_pair(wall_z - lip_h);
     }
@@ -443,7 +521,9 @@ module printable() {
 }
 
 echo(str("case ", case_x, " x ", case_y, " x ", wall_z,
-         " mm, lid plate ", lid_z, " mm, fan top ", fan_top, " mm"));
+         " mm, interior with lid ", wall_z - floor_z,
+         " mm, closed outside ", wall_z + lid_z,
+         " mm, fan top ", fan_top, " mm"));
 
 if ($preview)
     assembled();
