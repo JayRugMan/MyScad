@@ -10,12 +10,18 @@
 // runes on the cheek. It is a handled display piece.
 //
 // Bambu PLA Basic on the P1S. Preset
-// "Bambu PLA Basic @BBL P1S 0.4 nozzle".
-// 0.40 mm lines, 0.20 mm layers. No supports. Do not scale.
-// Print it as it sits. The head is sole on the bed, edge to +X, eye
-// vertical. The spike is mouth on the bed, point up. The beard is
-// the lower edge, screw face on the bed. part "both" sets them out
-// together. part "head", "spike", or "beard" is that piece.
+// "Bambu PLA Basic @BBL P1S 0.4 nozzle", process 0.16 mm Optimal.
+// 0.40 mm lines in this file, 0.16 mm layers. Do not scale.
+// That process draws a 0.42 mm line, so every joint wall is at least
+// 1.6 mm. Print it as it sits. The head is sole on the bed, edge to
+// +X, eye vertical. The spike is mouth on the bed, point up. The
+// blade is the outer edge and the hook, screw cheek on the bed. The
+// thin edge sits up off that cheek and wants support. The dovetail
+// tail sits about 1 mm up as well, so the same PLA support interface
+// goes under it for a few layers. The socket floor climbs at 60° and
+// the socket is open at the top, so the head joint needs no support.
+// part "both" puts the blade beside the spike, on the +X side of the
+// head. part "head", "spike", or "beard" is that piece.
 //
 // The dowel is about 12 in, 304.8 mm. The bore is 26.0 mm, the slide
 // size from the PETG coupler on this dowel (calipers 25.38 to 25.5).
@@ -29,18 +35,18 @@
 // on the face.
 //
 // The eye wall and the spike wall are 4.8 mm. The edge and the spike
-// tip are 1.6 mm. Six walls from the 0.20 mm Strength profile fill
-// the 4.8 mm wall. The blade and the collar still have infill inside
-// the thicker sections. The fluke, the bowl rim, and the spike past
-// the cone are solid in the mesh.
+// tip are 1.6 mm. The fluke, the bowl rim, and the spike past the
+// cone are solid in the mesh.
 //
-// The edge is one curve from the shoulder down into a hook. The head
-// prints the part that sits on the sole. The beard is the rest of that
-// same curve. A tongue on the screw cheek slips up into the toe and
-// glues there. The rune cheek is a skin over that pocket, so the seam
-// on the rune face is the sole line. Nothing stands proud of the blade.
-// Preview shows the foot of dowel with the parts on it. Render and
-// the STL are the print parts only, beside that sample.
+// The edge is one curve from the shoulder down into a hook. The seam
+// is a vertical face at the notch, where that edge meets the thicker
+// body. The blade piece is the whole outer curve, hook included. A
+// dovetail on the blade drops into a socket in the head. The socket
+// is wider inside than at the mouth, so the blade cannot pull off
+// the seam. The tail is 0.2 mm small on each side and one layer
+// clear of the floor. Glue fills that gap. Preview shows the foot of
+// dowel with the parts on it. Render and the STL are the print parts
+// only, beside that sample.
 
 /* [View] */
 part = "both"; // [both, head, spike, beard]
@@ -50,7 +56,7 @@ dowel_d = 25.4;
 dowel_len = 304.8;      // about a foot
 bore_d = 26.0;          // PETG slide on this dowel. Unproven in PLA.
 line = 0.4;
-layer = 0.2;
+layer = 0.16;       // 0.16 mm Optimal
 lead_h = 2.4;
 lead_r = lead_h / tan(60);
 
@@ -70,7 +76,7 @@ poll_x = platform_end - platform_len;
 poll_t = 22;            // across the poll
 bowl_d = 10;
 bowl_rim_d = 14;
-bowl_depth = 8;         // 40 layers. Floor stays thick.
+bowl_depth = 8;         // 50 layers of 0.16. Floor stays thick.
 rim_h = 2.4;
 bowl_x = (poll_x + platform_end) / 2;
 
@@ -104,18 +110,22 @@ belly_c = [
 ];
 curve_n = 32;
 
-/* [Lap] */
-// The tongue is the screw cheek of the toe. The rune cheek stays a
-// skin, so the pocket does not show on that face. Skin, glue channel,
-// and tongue are full lines and add up to the edge. The channel is
-// the glue space. One layer of room at the end of the tongue lets
-// the sole close.
-lap_h = 12;             // 60 layers into the toe
-lap_skin = 0.4;         // 1 line. Rune cheek over the pocket.
-lap_gap = 0.4;          // 1 line. Hidden glue channel.
-lap_tongue = 0.8;       // 2 lines, 4 layers. Screw cheek.
-lap_margin = 2.4;       // 6 lines of solid edge around the pocket
-lap_seat = 0.2;         // one layer
+/* [Dovetail] */
+// Vertical seam at the notch peak. The socket is in the head and the
+// tail is on the blade. The blade slides down from the top. The mouth
+// is the narrow end, on the seam. The tail is wider, back in the
+// thicker body. Walls stay at least four lines. The floor of the
+// socket rises at 60° from the bed, from the rune side toward the
+// screw cheek, so the head prints that joint with no support.
+seam_hy = 3.2;          // half the thickness at the notch. Full 6.4 mm.
+joint_in_x = 36;        // envelope station inboard of the seam
+joint_in_hy = 6;
+dt_skin = 1.6;          // 4 lines. Thinnest wall beside the joint.
+dt_mouth = 2.4;         // 6 lines across the mouth
+dt_tail = 4.8;          // 12 lines across the wide end
+dt_depth = 6;           // how far the tail reaches into the head
+dt_fit = 0.2;           // slide room on each side. Glue fills it.
+dt_weld = 0.4;          // tail overlaps the blade so the mesh is one solid
 
 /* [Fluke] */
 fluke_x1 = -(bore_d / 2 + 1.6);
@@ -165,6 +175,10 @@ function bez4(p0, p1, p2, p3, t) =
 function line_at_z0(p, q) =
     let (t = p[1] / (p[1] - q[1]))
     [p[0] + (q[0] - p[0]) * t, 0];
+function lerp_z(a, b, x) =
+    a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
+function layer_up(z) = ceil((z - 1e-9) / layer) * layer;
+function layer_down(z) = floor((z + 1e-9) / layer) * layer;
 
 edge_raw = [
     for (i = [0:curve_n])
@@ -177,12 +191,9 @@ belly_raw = [
 head_edge = [for (p = edge_raw) if (p[1] > 0) p];
 beard_edge = [for (p = edge_raw) if (p[1] < 0) p];
 glue_out = line_at_z0(head_edge[len(head_edge) - 1], beard_edge[0]);
-// Glue face runs from the notch foot out to where the curve crosses the sole.
-beard_pts = concat(
-    [glue_out],
-    beard_edge,
-    [for (i = [curve_n:-1:0]) belly_raw[i]]
-);
+// Outer curve from the sole down to the tip, then the belly back up.
+hook_down = concat([glue_out], beard_edge);
+hook_back = [for (i = [curve_n - 1:-1:0]) belly_raw[i]];
 head_profile = concat(
     [
         [poll_x, 0],
@@ -194,35 +205,54 @@ head_profile = concat(
         crest
     ],
     head_edge,
-    [glue_out, [notch_r, 0], [notch_x, notch_z], [notch_l, 0]]
+    hook_down,
+    hook_back,
+    [[notch_x, notch_z], [notch_l, 0]]
 );
 edge_max_x = max([for (p = edge_raw) p[0]]);
-beard_min_x = min([for (p = beard_pts) p[0]]);
-beard_drop = -min([for (p = beard_pts) p[1]]);
-// Pocket stays inside the toe. The right wall tracks the sole, where
-// the curve is closest to the notch.
-lap_x0 = notch_r + lap_margin;
-lap_x1 = glue_out[0] - lap_margin;
-lap_y0 = -edge_t / 2 + lap_skin;
-lap_tongue_y = edge_t / 2 - lap_tongue;
-lap_band_x = min([
-    for (p = concat(edge_raw, [glue_out]))
-        if (p[1] >= -1e-9 && p[1] <= lap_h) p[0]
-]);
+beard_min_x = min([for (p = concat(hook_down, hook_back)) p[0]]);
+beard_drop = -min([for (p = concat(hook_down, hook_back)) p[1]]);
+// The seam is the notch peak. The socket stays under the crest line.
+seam_x = notch_x;
+dt_mouth_h = dt_mouth / 2;
+dt_tail_h = dt_tail / 2;
+dt_back_x = seam_x - dt_depth;
+ceil_inner = lerp_z(horn, crest, dt_back_x);
+ceil_seam = lerp_z(crest, shoulder, seam_x);
+seam_top = ceil_seam;
+// The tail follows the crest, which is higher than the seam.
+blade_z_max = max(seam_top, crest[1]);
+// Low corner of the socket floor, one skin above the notch peak.
+dt_z0 = layer_up(notch_z + dt_skin);
+dt_rise = dt_tail * tan(60);
+// Envelope half-width at the back of the tail. The hull is linear.
+dt_t = (dt_back_x - joint_in_x) / (seam_x - joint_in_x);
+hy_back = joint_in_hy + (seam_hy - joint_in_hy) * dt_t;
+// The envelope hull is still opening at the seam, so the real cheek
+// is a little outside the station. The blade lays on that cheek.
+slab_r = 0.4;
+lay_lift = joint_in_hy + (seam_hy - joint_in_hy)
+    * (seam_x - joint_in_x - slab_r) / (seam_x - joint_in_x)
+    - seam_hy;
+cheek_y = seam_hy + lay_lift;
+// Laid blade: assembly +Z lands toward -Y. The tail's min X is dt_back_x.
+blade_root_x = dt_back_x;
+head_body = seam_x - poll_x;
 head_span = edge_max_x - poll_x;
 spike_span = flat_r * 2;
-spike_x = edge_max_x + sample_gap + flat_r;
+// Spike and blade share the +X side. The blade sits +Y of the spike.
+spike_x = seam_x + sample_gap + flat_r;
 cheek_out = cheek / 2 + langet_t - 0.4;
-beard_print_y = cheek_out + sample_gap;
+beard_print_y = flat_r + sample_gap + blade_z_max;
+blade_far_x = sample_gap + edge_max_x + dt_depth;
 sample_x = part == "spike" ? spike_span : head_span;
-print_w = part == "both" ? head_span + sample_gap + spike_span
+print_w = part == "both" ? max(spike_x + flat_r, blade_far_x) - poll_x
     : part == "spike" ? spike_span
-    : part == "beard" ? edge_max_x - beard_min_x
-    : head_span;
-// Beard sits past the langets on +Y. Spike stays inside the head's Y.
+    : part == "beard" ? edge_max_x - blade_root_x
+    : head_body;
 print_d = part == "spike" ? spike_span
     : part == "head" ? cheek_out * 2
-    : part == "beard" ? lap_h + beard_drop
+    : part == "beard" ? seam_top + beard_drop
     : beard_print_y + beard_drop + cheek_out;
 spike_H = socket_h + spike_h + 0.4;
 
@@ -249,28 +279,39 @@ assert(spike_screw_z[1] + screw_clear_d < socket_h, "upper screw meets the cone"
 assert(print_w < 256, "the set is wider than the bed");
 assert(print_d < 256, "the set is deeper than the bed");
 assert(dowel_len > socket_h + collar_z, "dowel is shorter than the two sockets");
-assert(glue_out[0] - notch_r >= 12, "glue face is short");
+assert(glue_out[0] - notch_r >= 12, "sole face is short");
 assert(edge_c[4][0] - belly_c[3][0] >= 4 * line, "hook tip is under four lines");
 assert(edge_c[4][1] == belly_c[3][1], "hook tips are not level");
 assert(beard_min_x > bore_r + 8, "beard meets the dowel");
-assert(abs(lap_skin + lap_gap + lap_tongue - edge_t) < 1e-6,
-    "lap does not fill the edge");
-assert(abs(lap_h / layer - round(lap_h / layer)) < 1e-6,
-    "lap height is off the layer grid");
-assert(abs(lap_skin / line - round(lap_skin / line)) < 1e-6,
-    "lap skin is off the line grid");
-assert(abs(lap_gap / line - round(lap_gap / line)) < 1e-6,
-    "lap gap is off the line grid");
-assert(abs(lap_tongue / line - round(lap_tongue / line)) < 1e-6,
-    "lap tongue is off the line grid");
-assert(lap_x1 - lap_x0 >= 8, "lap is short");
-assert(lap_band_x >= lap_x1 + lap_margin - 1e-6, "lap breaks the edge");
-assert(beard_print_y - lap_h >= cheek_out + 4,
-    "tongue meets the head on the bed");
+assert(horn[0] < dt_back_x && dt_back_x < crest[0],
+    "socket back left the horn");
+assert(crest[0] < seam_x && seam_x < shoulder[0], "seam left the crest");
+assert(dt_skin >= 4 * line, "dovetail wall is under four lines");
+assert(abs(dt_skin / line - round(dt_skin / line)) < 1e-6,
+    "dovetail wall is off the line grid");
+assert(abs(dt_mouth / line - round(dt_mouth / line)) < 1e-6,
+    "dovetail mouth is off the line grid");
+assert(abs(dt_tail / line - round(dt_tail / line)) < 1e-6,
+    "dovetail tail is off the line grid");
+assert(abs(dt_depth / line - round(dt_depth / line)) < 1e-6,
+    "dovetail depth is off the line grid");
+assert(abs(dt_z0 / layer - round(dt_z0 / layer)) < 1e-6,
+    "socket floor is off the layer grid");
+assert(seam_hy - dt_mouth_h >= dt_skin, "mouth breaks the cheek");
+assert(hy_back - dt_tail_h >= dt_skin, "tail breaks the cheek");
+assert(dt_tail_h - dt_mouth_h >= 1.2, "dovetail undercut is shallow");
+assert(dt_tail_h - dt_mouth_h >= 4 * dt_fit, "clearance eats the lock");
+assert(dt_depth - dt_fit >= 4, "tail is short");
+assert(min(ceil_inner, ceil_seam) - (dt_z0 + dt_rise) >= 8,
+    "socket floor meets the crest");
+assert(cheek_y - (dt_tail_h - dt_fit) >= 4 * layer,
+    "tail sits on the bed");
+assert(beard_print_y - blade_z_max >= flat_r + 4,
+    "blade meets the spike on the bed");
 
 module side_profile() {
     // X to the right, Y up. Rotated later so Y becomes Z.
-    // The curve stops at the sole. The beard carries it on down.
+    // The hook is part of this outline. The seam cuts it off later.
     polygon(head_profile);
 }
 
@@ -282,8 +323,9 @@ module silhouette() {
 }
 
 module slab(x, hy) {
-    translate([x, 0, 50])
-        cube([0.8, hy * 2, 140], center = true);
+    // Tall enough to cover the hook below the sole and the crest.
+    translate([x, 0, 10])
+        cube([0.8, hy * 2, 200], center = true);
 }
 
 module envelope() {
@@ -293,8 +335,8 @@ module envelope() {
         [platform_end, poll_t / 2],
         [collar_back, cheek / 2],
         [collar_front, cheek / 2],
-        [36, 6],
-        [notch_x, 3.2],
+        [joint_in_x, joint_in_hy],
+        [notch_x, seam_hy],
         [notch_r, edge_t / 2],
         [edge_max_x + 0.4, edge_t / 2]
     ];
@@ -462,50 +504,113 @@ module poll_mark() {
     poll_groove(5, 22, 0, 12);
 }
 
-module toe_pocket() {
-    // Opens through the sole. The rune cheek is the skin that remains.
-    translate([lap_x0, lap_y0, -1])
-        cube([lap_x1 - lap_x0, edge_t - lap_skin, lap_h + 1]);
-}
-
-module toe_tongue() {
-    // Screw-cheek leaf. Buried one layer into the beard so the union
-    // welds, and one layer short of the pocket roof so the sole closes.
-    translate([lap_x0 + lap_seat, lap_tongue_y, -lap_seat])
-        cube([
-            lap_x1 - lap_x0 - 2 * lap_seat,
-            lap_tongue,
-            lap_h
-        ]);
-}
-
-module beard_plate() {
-    // Assembly pose. Same thickness as the toe, centered on Y.
-    // The top face is the sole, so the two curves meet flush.
-    union() {
-        rotate([90, 0, 0])
-            linear_extrude(edge_t, center = true)
-                polygon(beard_pts);
-        toe_tongue();
+module body_core() {
+    intersection() {
+        silhouette();
+        envelope();
     }
 }
 
-module beard_laid() {
-    // Screw face on the bed. The tongue is that face, so it lies on
-    // the bed instead of hanging in the air. Assembly Z becomes Y.
-    // The glue face is at Y = 0 and the hook runs toward +Y.
-    translate([0, 0, edge_t / 2])
+module outboard() {
+    // Everything past the vertical seam goes with the blade.
+    translate([seam_x, -40, -120])
+        cube([200, 80, 360]);
+}
+
+module dt_prism(x_back, x_mouth, half_back, half_mouth, z0, z1) {
+    // Trapezoid in plan. Wide at x_back, narrow at x_mouth.
+    translate([0, 0, z0])
+        linear_extrude(z1 - z0)
+            polygon([
+                [x_back, -half_back],
+                [x_mouth, -half_mouth],
+                [x_mouth, half_mouth],
+                [x_back, half_back]
+            ]);
+}
+
+module above_ramp(z0, y0, y1) {
+    // Solid above a plane that climbs at 60° from the bed as Y grows.
+    // The low edge is y0. Used as the socket floor and the tail seat.
+    rise = (y1 - y0) * tan(60);
+    rotate([0, 0, 90])
+        rotate([90, 0, 0])
+            translate([0, 0, -400])
+                linear_extrude(800)
+                    polygon([
+                        [y0, z0],
+                        [y1, z0 + rise],
+                        [y1, z0 + rise + 500],
+                        [y0, z0 + 500]
+                    ]);
+}
+
+module socket() {
+    // Open through the top of the head and through the seam. The floor
+    // is the ramp, so there is no flat ceiling and no bridge.
+    intersection() {
+        dt_prism(
+            dt_back_x,
+            seam_x + dt_weld,
+            dt_tail_h,
+            dt_mouth_h,
+            dt_z0 - 2,
+            collar_z + 40
+        );
+        above_ramp(dt_z0, -dt_tail_h, dt_tail_h);
+    }
+}
+
+module tail() {
+    // Same trapezoid, 0.2 mm small, one layer off the floor. The wide
+    // end stops short of the back wall. The neck overlaps the blade.
+    hb = dt_tail_h - dt_fit;
+    hm = dt_mouth_h - dt_fit;
+    intersection() {
+        dt_prism(
+            dt_back_x + dt_fit,
+            seam_x + dt_weld,
+            hb,
+            hm,
+            dt_z0,
+            collar_z + 40
+        );
+        above_ramp(dt_z0 + layer, -dt_tail_h, dt_tail_h);
+        silhouette();
+    }
+}
+
+module blade_plate() {
+    // Assembly pose. The seam face meets the head. The tail sticks
+    // through that face into the socket.
+    difference() {
+        union() {
+            intersection() {
+                body_core();
+                outboard();
+            }
+            tail();
+        }
+        diamond(60, 34, 8);
+    }
+}
+
+module blade_laid() {
+    // Screw cheek on the bed. The root is thickest, so that face is
+    // down and the thin edge is up. The tail is raised off that face.
+    // The edge and the tail want PLA support interface.
+    translate([0, 0, cheek_y])
         rotate([90, 0, 0])
             mirror([0, 1, 0])
-                beard_plate();
+                blade_plate();
 }
 
 module head() {
     difference() {
         union() {
-            intersection() {
-                silhouette();
-                envelope();
+            difference() {
+                body_core();
+                outboard();
             }
             fluke();
             bowl_rim();
@@ -513,9 +618,8 @@ module head() {
         }
         head_bore();
         bowl_cut();
-        toe_pocket();
-        diamond(44, 40, 10);
-        diamond(60, 34, 8);
+        socket();
+        diamond(30, 36, 8);
         rune();
         poll_mark();
         for (z = head_screw_z)
@@ -588,9 +692,16 @@ module printable() {
         if (part == "spike" || part == "both")
             translate([part == "both" ? spike_x : 0, 0, 0])
                 queue();
-        if (part == "beard" || part == "both")
-            translate([0, part == "both" ? beard_print_y : lap_h, 0])
-                beard_laid();
+        if (part == "beard" || part == "both") {
+            // Both: +X with the spike, then +Y so the hook clears it.
+            // Beard alone: the tail root sits on the origin.
+            xB = part == "both"
+                ? seam_x + sample_gap - blade_root_x
+                : -blade_root_x;
+            yB = part == "both" ? beard_print_y : seam_top;
+            translate([xB, yB, 0])
+                blade_laid();
+        }
     }
 }
 
@@ -606,7 +717,7 @@ module assembly() {
             translate([0, 0, dowel_z0 + dowel_len - collar_z]) {
                 head();
                 if (part == "both" || part == "beard")
-                    beard_plate();
+                    blade_plate();
             }
         if (part == "spike" || part == "both")
             translate([0, 0, spike_H])
