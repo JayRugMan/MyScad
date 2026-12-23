@@ -4,7 +4,7 @@ OpenSCAD models, millimeters. Edit the `.scad` already open. OpenSCAD reloads on
 
 Compile with `/home/jason/appImages/openscad-man` and `--backend=Manifold`. The printer is a Bambu Lab P1S, 256 mm bed, 0.4 mm nozzle, 0.20 mm layers, 0.40 mm lines. Keep solid features on a full line and a full layer. No supports, and do not scale in the slicer.
 
-Ask which filament a new job uses. Do not invent temperatures. When asked for an STL, write one ASCII STL beside the `.scad` (`--export-format=asciistl --hardwarnings --summary=all`). Each axis of `geometry.bounding_box.size` must be within 256 mm. Do not write a 3MF, run Bambu Studio, or upload.
+Ask which filament a new job uses. Do not invent temperatures. Do not write or commit an STL in this repo. Jason saves those himself. To check the bed, export an ASCII STL under `/tmp` (`--export-format=asciistl --hardwarnings --summary=all`), require each axis of `geometry.bounding_box.size` within 256 mm, then delete the file. Do not write a 3MF, run Bambu Studio, or upload.
 
 Preview (`$preview`) may show fit samples. Render and STL export are the printable parts only.
 
